@@ -1,0 +1,3 @@
+## 2025-05-09 - Accessible and Robust Push-to-Talk Interaction
+**Learning:** For Push-to-Talk interfaces, relying on `mousedown`/`mouseup` is insufficient for touch devices and lacks reliability when the user releases the pointer outside the button. Additionally, the Space bar is a standard expected shortcut for this pattern.
+**Action:** Use `pointerdown` on the button combined with a global `window` listener for `pointerup` to ensure recording always stops. Implement Space bar support with `event.repeat` protection and ensure it doesn't interfere with text inputs. Use `aria-pressed` and `aria-live="polite"` to convey state changes to assistive technologies.
