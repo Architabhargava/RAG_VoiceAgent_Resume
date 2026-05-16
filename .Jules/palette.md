@@ -1,0 +1,3 @@
+## 2025-05-14 - [PTT Interaction and Accessibility]
+**Learning:** For voice-driven interfaces, a "Push-to-Talk" pattern is most intuitive when accompanied by multi-modal feedback: a pulse animation for "hot" state, dynamic text changes ("Listening..." to "Processing..."), and keyboard shortcuts (Spacebar). Using `pointerdown` on the button combined with a window-level `pointerup` is critical for preventing "stuck" recording states if the user releases the pointer outside the button's bounds.
+**Action:** Always implement window-level release listeners and `aria-pressed` for PTT or toggle interactions to ensure reliability and accessibility.
