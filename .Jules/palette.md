@@ -1,0 +1,3 @@
+## 2025-05-22 - Reliable Push-to-Talk Interactions
+**Learning:** For "hold-to-act" interactions like Push-to-Talk, using `pointerdown` on the element paired with a global `pointerup` on the `window` ensures the state is correctly reset even if the user releases the pointer outside the button's boundaries or uses a touch device. Additionally, global keyboard shortcuts (e.g., Space bar) must explicitly exclude `INPUT`, `TEXTAREA`, and `contentEditable` targets to avoid interfering with text entry.
+**Action:** Always implement global release listeners for "hold" interactions and use tag-name filtering for global keyboard shortcuts.
