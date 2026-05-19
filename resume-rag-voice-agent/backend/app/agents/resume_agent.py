@@ -1,9 +1,10 @@
-from typing import List
 from langchain_openai import ChatOpenAI
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
+from langchain_core.messages import (
+    SystemMessage, HumanMessage, AIMessage
+)
 from backend.app.rag.retriever import get_retriever
 from backend.app.memory.store import SupabaseChatMemory
+
 
 class ResumeAgent:
     """
@@ -15,11 +16,14 @@ class ResumeAgent:
         self.retriever = get_retriever()
         self.memory = SupabaseChatMemory(session_id)
 
-        self.system_prompt = """
-        You are a helpful Resume Assistant. You answer questions about a user's resume using the provided context.
-        If the information is not in the resume, say you don't know based on the resume.
-        Keep your answers concise and professional as they will be spoken.
-        """
+        self.system_prompt = (
+            "You are a helpful Resume Assistant. You answer questions about "
+            "a user's resume using the provided context.\n"
+            "If the information is not in the resume, say you don't know "
+            "based on the resume.\n"
+            "Keep your answers concise and professional as they will be "
+            "spoken."
+        )
 
     async def answer_question(self, query: str) -> str:
         """

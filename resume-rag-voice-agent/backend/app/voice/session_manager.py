@@ -1,5 +1,6 @@
 import asyncio
-from typing import Dict, Optional
+from typing import Dict
+
 
 class SessionManager:
     """
