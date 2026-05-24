@@ -1,0 +1,3 @@
+## 2024-05-24 - Robust Push-to-Talk Interactions
+**Learning:** For "hold-to-talk" interfaces, relying solely on button-level `mouseup` is brittle because users often release the mouse after moving it off the button. Global `pointerup` (on the window) combined with a semantic state flag (e.g., `isRecordingIntent`) provides a much more robust experience. Additionally, checking for `isRecordingIntent` after the asynchronous `getUserMedia` resolves prevents "hot mic" race conditions where a recording starts even after the user has already released the button.
+**Action:** Always use window-level release listeners and intent flags for any interaction that requires sustained user input across potential element boundaries.
