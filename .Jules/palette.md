@@ -1,0 +1,3 @@
+## 2025-05-25 - Robust Push-to-Talk Implementation
+**Learning:** For voice-based interfaces, a robust Push-to-Talk (PTT) implementation should use `pointerdown` on the button combined with a global `pointerup` on the window. This ensures recording stops even if the user's cursor leaves the button area. Additionally, mapping the Space bar with `event.repeat` checks provides a familiar and accessible keyboard shortcut.
+**Action:** Use `onpointerdown` and `window.onpointerup` for PTT patterns. Always stop all media tracks (`stream.getTracks().forEach(t => t.stop())`) to ensure the microphone hardware indicator turns off immediately.
