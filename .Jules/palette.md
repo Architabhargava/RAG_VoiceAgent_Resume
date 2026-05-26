@@ -1,0 +1,3 @@
+## 2026-05-26 - Robust Push-to-Talk Implementation
+**Learning:** For voice interfaces, robust "Push-to-Talk" requires synchronizing Pointer Events (pointerdown/window pointerup) and Keyboard Events (keydown/keyup with repeat check). Additionally, asynchronous microphone permission handling must use a state flag (e.g., isRecordingIntent) to ensure that if the user releases the button before permission is granted, the resulting media stream is immediately closed and not used.
+**Action:** Always use pointerdown + window-level pointerup for draggable or hold-to-interact elements to ensure state cleanup even when the pointer leaves the target. Use aria-pressed and live regions for immediate screen reader feedback on state changes.
