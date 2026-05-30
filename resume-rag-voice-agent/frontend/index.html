@@ -5,19 +5,72 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Resume Voice Agent</title>
     <style>
-        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #f4f4f9; }
-        .container { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; }
-        button { padding: 10px 20px; font-size: 16px; cursor: pointer; border: none; border-radius: 4px; background-color: #007bff; color: white; margin-top: 1rem; }
-        button:disabled { background-color: #ccc; }
-        #status { margin-top: 1rem; color: #555; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #f4f4f9; margin: 0; }
+        .container { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); text-align: center; max-width: 400px; width: 90%; }
+        h1 { margin-top: 0; color: #1a202c; }
+        p { color: #4a5568; margin-bottom: 1.5rem; }
+
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            background-color: #007bff;
+            color: white;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            user-select: none;
+            touch-action: none; /* Prevent scrolling/zooming during push-to-talk */
+        }
+
+        button:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px white, 0 0 0 4px #007bff;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        button.recording {
+            background-color: #dc3545;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(220, 53, 69, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
+        }
+
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+
+        kbd {
+            background-color: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            border-radius: 3px;
+            box-shadow: 0 1px 0 rgba(255, 255, 255, 0.2);
+            font-family: inherit;
+            font-size: 0.85em;
+            padding: 2px 4px;
+        }
+
+        #status { margin-top: 1.5rem; font-weight: 500; color: #4a5568; min-height: 1.5em; }
+        #audioPlayer { margin-top: 1rem; width: 100%; border-radius: 8px; }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>Resume Voice Agent</h1>
-        <p>Click and hold to speak, release to send.</p>
-        <button id="recordBtn">Push to Talk</button>
-        <div id="status">Ready</div>
+        <p>Hold the button or <kbd>Space</kbd> to talk.</p>
+        <button id="recordBtn" aria-label="Push to Talk" aria-pressed="false">
+            Push to Talk <kbd aria-hidden="true">Space</kbd>
+        </button>
+        <div id="status" aria-live="polite">Ready</div>
         <audio id="audioPlayer" controls style="display:none;"></audio>
     </div>
 
@@ -28,15 +81,18 @@
         let mediaRecorder;
         let audioChunks = [];
         let socket;
+        let isRecordingIntent = false;
 
         // Initialize WebSocket
         function initWebSocket() {
-            socket = new WebSocket('ws://localhost:8000/voice');
+            // Using hostname to support localhost/remote dev
+            const wsHost = window.location.hostname || 'localhost';
+            socket = new WebSocket(`ws://${wsHost}:8000/voice`);
             socket.binaryType = 'arraybuffer';
 
-            socket.onopen = () => status.innerText = 'Connected to server';
+            socket.onopen = () => status.textContent = 'Connected to server';
             socket.onclose = () => {
-                status.innerText = 'Disconnected. Retrying...';
+                status.textContent = 'Disconnected. Retrying...';
                 setTimeout(initWebSocket, 2000);
             };
 
@@ -45,37 +101,95 @@
                 const url = URL.createObjectURL(blob);
                 audioPlayer.src = url;
                 audioPlayer.style.display = 'block';
-                audioPlayer.play();
-                status.innerText = 'Playing response...';
+                audioPlayer.play().catch(e => console.warn('Autoplay prevented:', e));
+                status.textContent = 'Playing response...';
             };
         }
 
         initWebSocket();
 
-        // Recording logic
-        recordBtn.onmousedown = async () => {
+        async function startRecording() {
+            if (isRecordingIntent) return;
+            isRecordingIntent = true;
             audioChunks = [];
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            mediaRecorder = new MediaRecorder(stream);
 
-            mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
-            mediaRecorder.onstop = () => {
-                const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
-                audioBlob.arrayBuffer().then(buffer => {
-                    socket.send(buffer);
-                    status.innerText = 'Sent audio, waiting for response...';
-                });
-            };
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
-            mediaRecorder.start();
-            status.innerText = 'Recording...';
-            recordBtn.style.backgroundColor = '#dc3545';
+                // Double check intent because getUserMedia is async
+                if (!isRecordingIntent) {
+                    stream.getTracks().forEach(t => t.stop());
+                    return;
+                }
+
+                mediaRecorder = new MediaRecorder(stream);
+                mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+                mediaRecorder.onstop = () => {
+                    if (audioChunks.length > 0) {
+                        const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                        audioBlob.arrayBuffer().then(buffer => {
+                            if (socket.readyState === WebSocket.OPEN) {
+                                socket.send(buffer);
+                                status.textContent = 'Processing...';
+                            }
+                        });
+                    }
+                    stream.getTracks().forEach(t => t.stop());
+                };
+
+                mediaRecorder.start();
+                status.textContent = 'Recording...';
+                recordBtn.classList.add('recording');
+                recordBtn.setAttribute('aria-pressed', 'true');
+                recordBtn.textContent = 'Release to Send';
+            } catch (err) {
+                console.error('Microphone access denied:', err);
+                status.textContent = 'Error: Microphone access denied';
+                isRecordingIntent = false;
+            }
+        }
+
+        function stopRecording() {
+            if (!isRecordingIntent) return;
+            isRecordingIntent = false;
+
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+
+            recordBtn.classList.remove('recording');
+            recordBtn.setAttribute('aria-pressed', 'false');
+            recordBtn.innerHTML = 'Push to Talk <kbd aria-hidden="true">Space</kbd>';
+        }
+
+        // Pointer Events
+        recordBtn.onpointerdown = (e) => {
+            e.preventDefault(); // Prevent ghost clicks/scrolling
+            startRecording();
         };
 
-        recordBtn.onmouseup = () => {
-            mediaRecorder.stop();
-            recordBtn.style.backgroundColor = '#007bff';
+        window.onpointerup = () => {
+            stopRecording();
         };
+
+        // Keyboard Events
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && !e.repeat) {
+                const target = e.target;
+                const isInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
+
+                if (!isInput) {
+                    e.preventDefault();
+                    startRecording();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                stopRecording();
+            }
+        });
     </script>
 </body>
 </html>
