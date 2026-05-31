@@ -16,8 +16,8 @@
     <div class="container">
         <h1>Resume Voice Agent</h1>
         <p>Click and hold to speak, release to send.</p>
-        <button id="recordBtn">Push to Talk</button>
-        <div id="status">Ready</div>
+        <button id="recordBtn" aria-label="Push to Talk" aria-pressed="false">Push to Talk</button>
+        <div id="status" aria-live="polite">Ready</div>
         <audio id="audioPlayer" controls style="display:none;"></audio>
     </div>
 
@@ -60,6 +60,7 @@
 
             mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
             mediaRecorder.onstop = () => {
+                stream.getTracks().forEach(track => track.stop());
                 const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
                 audioBlob.arrayBuffer().then(buffer => {
                     socket.send(buffer);
@@ -69,12 +70,21 @@
 
             mediaRecorder.start();
             status.innerText = 'Recording...';
+            recordBtn.innerText = 'Release to Send';
+            recordBtn.setAttribute('aria-label', 'Release to Send');
             recordBtn.style.backgroundColor = '#dc3545';
+            recordBtn.setAttribute('aria-pressed', 'true');
         };
 
         recordBtn.onmouseup = () => {
-            mediaRecorder.stop();
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+                status.innerText = 'Processing...';
+            }
+            recordBtn.innerText = 'Push to Talk';
+            recordBtn.setAttribute('aria-label', 'Push to Talk');
             recordBtn.style.backgroundColor = '#007bff';
+            recordBtn.setAttribute('aria-pressed', 'false');
         };
     </script>
 </body>
