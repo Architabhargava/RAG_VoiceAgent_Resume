@@ -1,0 +1,3 @@
+## 2026-06-01 - [Robust Push-to-Talk Interactions]
+**Learning:** For Push-to-Talk interfaces, using a synchronous intent flag (`isRecordingIntent`) alongside asynchronous `getUserMedia` prevents "zombie" recording states if the user releases the trigger before permission is granted. Additionally, pairing `pointerdown` on the element with a global `pointerup` on the window ensures the recording reliably stops even if the pointer leaves the button area.
+**Action:** Always implement a synchronous intent check immediately after `getUserMedia` resolves and use global listeners for termination events.
