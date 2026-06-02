@@ -1,0 +1,3 @@
+## 2026-06-02 - Enhanced Push-to-Talk Interaction
+**Learning:** For "hold-to-interact" UI elements like voice recorders, using `pointerdown` on the element paired with a window-level `pointerup` listener is critical for reliability. It ensures the interaction terminates correctly even if the user's pointer leaves the hit area before release. Additionally, explicitly stopping all media tracks (`track.stop()`) is essential for immediate hardware indicator feedback (turning off the mic light).
+**Action:** Use window-level release listeners for all press-and-hold interactions and always iterate through stream tracks to ensure hardware is released.
