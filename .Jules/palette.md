@@ -1,0 +1,3 @@
+## 2026-06-06 - Accessible Push-to-Talk Implementation
+**Learning:** For voice-based interfaces, physical Push-to-Talk (PTT) buttons require careful synchronization between visual states, ARIA attributes (`aria-pressed`), and multi-modal triggers (Mouse, Touch, Keyboard). Using `pointerdown`/`pointerup` ensures robustness across touch and mouse, while global `keydown` with `event.repeat` protection and `event.preventDefault()` provides a seamless keyboard shortcut experience without accidental scrolling or double-triggers.
+**Action:** Always implement `aria-live="polite"` on status indicators in voice apps to ensure screen readers announce critical state transitions like "Recording..." or "Processing...".
