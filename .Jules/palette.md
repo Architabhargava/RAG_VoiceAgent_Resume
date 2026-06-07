@@ -1,0 +1,3 @@
+## 2025-05-14 - Robust Push-to-Talk Interactions
+**Learning:** For voice-driven interfaces, a simple `mousedown`/`mouseup` pair is fragile. Using `pointerdown` on the button combined with a window-level `pointerup` ensures the recording reliably stops even if the user's cursor leaves the button area. Additionally, synchronized ARIA attributes and keyboard shortcuts (Space bar) are essential for making these interactions accessible.
+**Action:** Always prefer `pointer` events for touch/mouse parity and use window-level listeners for 'up' events to prevent state desync. Ensure `event.repeat` is checked for keyboard shortcuts to avoid rapid-fire triggers.
