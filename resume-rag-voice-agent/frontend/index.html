@@ -5,22 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Resume Voice Agent</title>
     <style>
-        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #f4f4f9; }
-        .container { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; }
-        button { padding: 10px 20px; font-size: 16px; cursor: pointer; border: none; border-radius: 4px; background-color: #007bff; color: white; margin-top: 1rem; }
-        button:disabled { background-color: #ccc; }
-        #status { margin-top: 1rem; color: #555; }
+        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background-color: #f4f4f9; }
+        .container { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; width: 90%; max-width: 400px; }
+        button { padding: 12px 24px; font-size: 16px; cursor: pointer; border: none; border-radius: 6px; background-color: #007bff; color: white; margin-top: 1rem; transition: all 0.1s; }
+        button:active { transform: scale(0.98); }
+        button:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.5); }
+        #status { margin-top: 1rem; color: #555; font-weight: 500; }
+        kbd { background: #eee; border-radius: 3px; border: 1px solid #b4b4b4; box-shadow: 0 1px 1px #0003; padding: 2px 4px; font-size: .85em; font-weight: 700; }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>Resume Voice Agent</h1>
-        <p>Click and hold to speak, release to send.</p>
-        <button id="recordBtn">Push to Talk</button>
-        <div id="status">Ready</div>
+        <p>Press and hold <kbd>Space</kbd> or the button below to speak.</p>
+        <button id="recordBtn" aria-pressed="false">Push to Talk</button>
+        <div id="status" aria-live="polite">Ready</div>
         <audio id="audioPlayer" controls style="display:none;"></audio>
     </div>
-
     <script>
         const recordBtn = document.getElementById('recordBtn');
         const status = document.getElementById('status');
@@ -52,30 +53,40 @@
 
         initWebSocket();
 
-        // Recording logic
-        recordBtn.onmousedown = async () => {
-            audioChunks = [];
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            mediaRecorder = new MediaRecorder(stream);
-
-            mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
-            mediaRecorder.onstop = () => {
-                const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
-                audioBlob.arrayBuffer().then(buffer => {
-                    socket.send(buffer);
-                    status.innerText = 'Sent audio, waiting for response...';
-                });
-            };
-
-            mediaRecorder.start();
-            status.innerText = 'Recording...';
-            recordBtn.style.backgroundColor = '#dc3545';
-        };
-
-        recordBtn.onmouseup = () => {
-            mediaRecorder.stop();
+        let activeSource = null;
+        async function start(source) {
+            if (activeSource) return;
+            activeSource = source; audioChunks = [];
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+                mediaRecorder.onstop = () => {
+                    stream.getTracks().forEach(t => t.stop());
+                    const blob = new Blob(audioChunks, { type: 'audio/wav' });
+                    blob.arrayBuffer().then(buf => {
+                        if (socket.readyState === 1) { socket.send(buf); status.innerText = 'Processing...'; }
+                    });
+                };
+                mediaRecorder.start();
+                status.innerText = 'Recording...';
+                recordBtn.innerText = 'Release to Send';
+                recordBtn.setAttribute('aria-pressed', 'true');
+                recordBtn.style.backgroundColor = '#dc3545';
+            } catch (e) { status.innerText = 'Mic error'; activeSource = null; }
+        }
+        function stop(source) {
+            if (activeSource !== source) return;
+            activeSource = null;
+            if (mediaRecorder?.state !== 'inactive') mediaRecorder.stop();
+            recordBtn.innerText = 'Push to Talk';
+            recordBtn.setAttribute('aria-pressed', 'false');
             recordBtn.style.backgroundColor = '#007bff';
-        };
+        }
+        recordBtn.onpointerdown = (e) => { e.preventDefault(); start('pointer'); };
+        window.onpointerup = () => stop('pointer');
+        window.onkeydown = (e) => { if (e.code === 'Space' && !e.repeat && (e.target === document.body || e.target === recordBtn)) { e.preventDefault(); start('keyboard'); } };
+        window.onkeyup = (e) => { if (e.code === 'Space') stop('keyboard'); };
     </script>
 </body>
 </html>
