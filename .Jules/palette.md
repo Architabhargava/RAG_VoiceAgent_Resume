@@ -1,0 +1,3 @@
+## 2025-05-14 - Multi-modal Push-to-Talk Interactions
+**Learning:** When implementing push-to-talk across different input types (pointer and keyboard), tracking an `activeSource` is crucial to prevent conflicting state transitions (e.g., a mouse release stopping a keyboard-initiated recording). Additionally, window-level listeners for 'up' events ensure the interaction reliably terminates even if the user's pointer leaves the target element.
+**Action:** Always implement a source-tracking mechanism for stateful interactions triggered by multiple input modes, and use global listeners for termination events to ensure UX robustness.
