@@ -5,20 +5,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Resume Voice Agent</title>
     <style>
-        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #f4f4f9; }
-        .container { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; }
-        button { padding: 10px 20px; font-size: 16px; cursor: pointer; border: none; border-radius: 4px; background-color: #007bff; color: white; margin-top: 1rem; }
-        button:disabled { background-color: #ccc; }
-        #status { margin-top: 1rem; color: #555; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #f4f4f9; margin: 0; }
+        .container { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); text-align: center; max-width: 400px; width: 90%; }
+        h1 { margin-top: 0; color: #1a202c; }
+        button { padding: 12px 24px; font-size: 16px; font-weight: 600; cursor: pointer; border: none; border-radius: 8px; background-color: #007bff; color: white; margin-top: 1.5rem; transition: all 0.2s ease; touch-action: none; width: 100%; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        button:hover { background-color: #0069d9; transform: translateY(-1px); }
+        button:active { transform: scale(0.98); }
+        button.recording { background-color: #dc3545; animation: pulse 1.5s infinite; }
+        button:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.5); }
+        #status { margin-top: 1.5rem; color: #4a5568; font-weight: 500; min-height: 1.5em; }
+        .hint { margin-top: 1rem; font-size: 0.875rem; color: #718096; }
+        kbd { background-color: #edf2f7; border: 1px solid #cbd5e0; border-radius: 4px; box-shadow: 0 1px 1px rgba(0,0,0,0.2); color: #2d3748; display: inline-block; font-size: 0.85em; font-weight: 700; line-height: 1; padding: 2px 4px; white-space: nowrap; }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(220, 53, 69, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0); }
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>Resume Voice Agent</h1>
-        <p>Click and hold to speak, release to send.</p>
-        <button id="recordBtn">Push to Talk</button>
-        <div id="status">Ready</div>
-        <audio id="audioPlayer" controls style="display:none;"></audio>
+        <p>Expertly answering your resume questions.</p>
+        <button id="recordBtn" aria-label="Hold to record" aria-pressed="false">Push to Talk</button>
+        <div class="hint">or hold <kbd>Space</kbd> to speak</div>
+        <div id="status" aria-live="polite">Ready</div>
+        <audio id="audioPlayer" style="display:none;"></audio>
     </div>
 
     <script>
@@ -28,10 +40,12 @@
         let mediaRecorder;
         let audioChunks = [];
         let socket;
+        let isRecording = false;
+        let activeSource = null;
 
-        // Initialize WebSocket
         function initWebSocket() {
-            socket = new WebSocket('ws://localhost:8000/voice');
+            const host = window.location.hostname === 'localhost' || !window.location.hostname ? 'localhost:8000' : window.location.host;
+            socket = new WebSocket(`ws://${host}/voice`);
             socket.binaryType = 'arraybuffer';
 
             socket.onopen = () => status.innerText = 'Connected to server';
@@ -44,38 +58,81 @@
                 const blob = new Blob([event.data], { type: 'audio/mp3' });
                 const url = URL.createObjectURL(blob);
                 audioPlayer.src = url;
-                audioPlayer.style.display = 'block';
-                audioPlayer.play();
-                status.innerText = 'Playing response...';
+                audioPlayer.play().catch(e => console.log("Playback error:", e));
+                status.innerText = 'Assistant is speaking...';
             };
         }
 
         initWebSocket();
 
-        // Recording logic
-        recordBtn.onmousedown = async () => {
+        async function startRecording(source) {
+            if (isRecording) return;
+            isRecording = true;
+            activeSource = source;
             audioChunks = [];
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            mediaRecorder = new MediaRecorder(stream);
 
-            mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
-            mediaRecorder.onstop = () => {
-                const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
-                audioBlob.arrayBuffer().then(buffer => {
-                    socket.send(buffer);
-                    status.innerText = 'Sent audio, waiting for response...';
-                });
-            };
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+                mediaRecorder.onstop = () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                    audioBlob.arrayBuffer().then(buffer => {
+                        if (socket.readyState === WebSocket.OPEN) {
+                            socket.send(buffer);
+                            status.innerText = 'Processing...';
+                        } else {
+                            status.innerText = 'Error: Not connected';
+                        }
+                    });
+                    mediaRecorder.stream.getTracks().forEach(track => track.stop());
+                };
 
-            mediaRecorder.start();
-            status.innerText = 'Recording...';
-            recordBtn.style.backgroundColor = '#dc3545';
-        };
+                mediaRecorder.start();
+                status.innerText = 'Listening...';
+                recordBtn.classList.add('recording');
+                recordBtn.setAttribute('aria-pressed', 'true');
+                recordBtn.innerText = 'Release to Send';
+            } catch (err) {
+                console.error(err);
+                status.innerText = 'Microphone access denied';
+                isRecording = false;
+                activeSource = null;
+            }
+        }
 
-        recordBtn.onmouseup = () => {
-            mediaRecorder.stop();
-            recordBtn.style.backgroundColor = '#007bff';
-        };
+        function stopRecording(source) {
+            if (!isRecording || activeSource !== source) return;
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+            isRecording = false;
+            activeSource = null;
+            recordBtn.classList.remove('recording');
+            recordBtn.setAttribute('aria-pressed', 'false');
+            recordBtn.innerText = 'Push to Talk';
+        }
+
+        recordBtn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            startRecording('pointer');
+        });
+
+        window.addEventListener('pointerup', () => stopRecording('pointer'));
+
+        window.addEventListener('keydown', (e) => {
+            const isTyping = ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName) || document.activeElement.isContentEditable;
+            if (e.code === 'Space' && !e.repeat && !isTyping) {
+                e.preventDefault();
+                startRecording('keyboard');
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                stopRecording('keyboard');
+            }
+        });
     </script>
 </body>
 </html>
