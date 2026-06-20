@@ -1,0 +1,3 @@
+## 2025-05-14 - Robust Voice Interaction UX
+**Learning:** In "push-to-talk" interfaces, `getUserMedia` is asynchronous and can introduce a race condition if the user releases the trigger before permissions are granted. Additionally, using `PointerEvents` instead of `MouseEvents` is essential for consistent cross-device behavior, but `pointerup` should be attached to the `window` to catch releases that occur outside the button's boundaries.
+**Action:** Always check if the interaction is still active after awaiting async permission calls and ensure global listeners handle the termination of "hold" interactions.
