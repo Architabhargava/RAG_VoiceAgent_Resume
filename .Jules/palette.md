@@ -1,0 +1,3 @@
+## 2026-06-25 - [Enhanced Push-to-Talk Interactions]
+**Learning:** For touch-sensitive interactive elements like push-to-talk buttons, apply `touch-action: none` in CSS to ensure that touch interactions are handled exclusively by the application and not interrupted by browser gestures like scrolling or magnifying. Additionally, use `window` level listeners for release events (`pointerup`) to ensure the action terminates reliably even if the pointer moves off the element.
+**Action:** Always combine `pointerdown` on the trigger with `window` level `pointerup` for long-press interactions, and include `touch-action: none` on the trigger element.
