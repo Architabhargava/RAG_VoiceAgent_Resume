@@ -1,0 +1,3 @@
+## 2026-06-26 - Keyboard and Pointer Robustness in Voice UX
+**Learning:** For push-to-talk interfaces, using `pointerdown` and a window-level `pointerup` (with `touch-action: none`) provides the most reliable cross-device experience, preventing "stuck" recording states if the user's finger or mouse leaves the button before release. Global keyboard shortcuts like Spacebar should explicitly exclude text entry elements and `isContentEditable` regions to avoid interfering with user input.
+**Action:** Always prefer window-level release listeners for "hold" interactions and use `e.repeat` checks for keyboard triggers to prevent repeated start events.
