@@ -1,0 +1,3 @@
+## 2026-06-27 - [Multi-modal Push-to-Talk Interaction]
+**Learning:** When implementing Push-to-Talk (PTT) with both pointer and keyboard (e.g., Space bar) triggers, a single `activeSource` state variable is essential to prevent conflicting stop events. Additionally, always check the recording state immediately after resolving `getUserMedia` permissions to handle cases where the user released the trigger while the permission dialog was active.
+**Action:** Use an `activeSource` tracker ('pointer' | 'keyboard' | null) and verify `isRecording` state post-permission-resolution in future voice interaction projects.
