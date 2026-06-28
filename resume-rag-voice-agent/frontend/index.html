@@ -9,15 +9,29 @@
         .container { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; }
         button { padding: 10px 20px; font-size: 16px; cursor: pointer; border: none; border-radius: 4px; background-color: #007bff; color: white; margin-top: 1rem; }
         button:disabled { background-color: #ccc; }
-        #status { margin-top: 1rem; color: #555; }
+        #status { margin-top: 1rem; color: #555; min-height: 1.2em; }
+        #recordBtn { touch-action: none; }
+        kbd {
+            background-color: #eee;
+            border-radius: 3px;
+            border: 1px solid #b4b4b4;
+            box-shadow: 0 1px 1px rgba(0, 0, 0, 0.2), 0 2px 0 0 rgba(255, 255, 255, 0.7) inset;
+            color: #333;
+            display: inline-block;
+            font-size: 0.85em;
+            font-weight: 700;
+            line-height: 1;
+            padding: 2px 4px;
+            white-space: nowrap;
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>Resume Voice Agent</h1>
-        <p>Click and hold to speak, release to send.</p>
+        <p>Click and hold or press <kbd>Space</kbd> to speak.</p>
         <button id="recordBtn">Push to Talk</button>
-        <div id="status">Ready</div>
+        <div id="status" role="status" aria-live="polite">Ready</div>
         <audio id="audioPlayer" controls style="display:none;"></audio>
     </div>
 
@@ -28,54 +42,74 @@
         let mediaRecorder;
         let audioChunks = [];
         let socket;
+        let isActive = false;
 
-        // Initialize WebSocket
         function initWebSocket() {
             socket = new WebSocket('ws://localhost:8000/voice');
             socket.binaryType = 'arraybuffer';
-
             socket.onopen = () => status.innerText = 'Connected to server';
             socket.onclose = () => {
                 status.innerText = 'Disconnected. Retrying...';
                 setTimeout(initWebSocket, 2000);
             };
-
             socket.onmessage = (event) => {
-                const blob = new Blob([event.data], { type: 'audio/mp3' });
-                const url = URL.createObjectURL(blob);
+                const url = URL.createObjectURL(new Blob([event.data], { type: 'audio/mp3' }));
                 audioPlayer.src = url;
                 audioPlayer.style.display = 'block';
                 audioPlayer.play();
                 status.innerText = 'Playing response...';
             };
+            audioPlayer.addEventListener('ended', () => { status.innerText = 'Ready'; });
         }
-
         initWebSocket();
 
-        // Recording logic
-        recordBtn.onmousedown = async () => {
-            audioChunks = [];
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            mediaRecorder = new MediaRecorder(stream);
+        async function startRecording() {
+            if (socket.readyState !== WebSocket.OPEN || isActive) return;
+            isActive = true;
+            try {
+                audioChunks = [];
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                if (!isActive) { // Race condition check
+                    stream.getTracks().forEach(t => t.stop());
+                    return;
+                }
+                mediaRecorder = new MediaRecorder(stream);
+                mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+                mediaRecorder.onstop = () => {
+                    audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                    audioBlob.arrayBuffer().then(buf => {
+                        if (socket.readyState === WebSocket.OPEN) {
+                            socket.send(buf);
+                            status.innerText = 'Sent audio, waiting for response...';
+                        }
+                    });
+                    stream.getTracks().forEach(t => t.stop());
+                };
+                mediaRecorder.start();
+                status.innerText = 'Recording...';
+                recordBtn.style.backgroundColor = '#dc3545';
+            } catch (err) {
+                status.innerText = 'Error: ' + err.message;
+                isActive = false;
+            }
+        }
 
-            mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
-            mediaRecorder.onstop = () => {
-                const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
-                audioBlob.arrayBuffer().then(buffer => {
-                    socket.send(buffer);
-                    status.innerText = 'Sent audio, waiting for response...';
-                });
-            };
+        function stopRecording() {
+            isActive = false;
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                recordBtn.style.backgroundColor = '#007bff';
+            }
+        }
 
-            mediaRecorder.start();
-            status.innerText = 'Recording...';
-            recordBtn.style.backgroundColor = '#dc3545';
-        };
-
-        recordBtn.onmouseup = () => {
-            mediaRecorder.stop();
-            recordBtn.style.backgroundColor = '#007bff';
-        };
+        recordBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); startRecording(); });
+        window.addEventListener('pointerup', stopRecording);
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && !e.repeat && !['INPUT', 'TEXTAREA'].includes(e.target.tagName) && !e.target.isContentEditable) {
+                e.preventDefault(); startRecording();
+            }
+        });
+        window.addEventListener('keyup', (e) => { if (e.code === 'Space') stopRecording(); });
     </script>
 </body>
 </html>
