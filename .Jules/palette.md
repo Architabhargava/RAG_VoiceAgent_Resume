@@ -1,0 +1,3 @@
+## 2026-06-29 - Robust Push-to-Talk Implementation
+**Learning:** Implementing Push-to-Talk (PTT) requires careful handling of global keyboard events and pointer events to ensure reliability. Global Space bar listeners must exclude text entry elements and prevent default scrolling. Pointer events should use a window-level 'pointerup' to catch releases that occur outside the button's boundaries.
+**Action:** Use `e.preventDefault()` on Space, check `document.activeElement.tagName`, and bind the release listener to `window`. Ensure all media tracks are stopped if the interaction is aborted while waiting for microphone permissions.
