@@ -1,0 +1,3 @@
+## 2026-06-30 - Robust Push-to-Talk Interactions
+**Learning:** Using `pointerdown` on a button combined with a global `window.onpointerup` listener is significantly more robust than `mousedown`/`mouseup` because it correctly handles cases where the user's pointer moves off the element before release. Additionally, standardizing on the `Space` bar for PTT significantly improves power-user accessibility.
+**Action:** Always prefer `pointer` events for hold-to-talk interactions and implement `Space` bar triggers with `preventDefault()` (while excluding text inputs) as a default pattern for voice interfaces.
