@@ -1,0 +1,3 @@
+## 2026-07-02 - [Reliable "Hold" Interactions with Global Listeners]
+**Learning:** For push-to-talk or other "hold-and-release" interactions, attaching the release listener (`pointerup`) to the target element is brittle. If the user moves their finger or mouse slightly off the button before releasing, the release event may not fire on the button, leaving the application in a stuck "Recording" state.
+**Action:** Always attach the release listener to the `window` or `document` object instead of the button itself. Combine this with `e.preventDefault()` on `pointerdown` to prevent ghost events and ensure a single source of truth for the interaction state.
