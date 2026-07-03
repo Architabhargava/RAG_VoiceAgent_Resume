@@ -5,19 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Resume Voice Agent</title>
     <style>
-        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #f4f4f9; }
-        .container { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; }
-        button { padding: 10px 20px; font-size: 16px; cursor: pointer; border: none; border-radius: 4px; background-color: #007bff; color: white; margin-top: 1rem; }
+        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #f4f4f9; margin: 0; }
+        .container { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; width: 90%; max-width: 400px; }
+        button { padding: 12px 24px; font-size: 16px; cursor: pointer; border: none; border-radius: 4px; background-color: #007bff; color: white; margin-top: 1rem; transition: background-color 0.2s ease; touch-action: none; }
         button:disabled { background-color: #ccc; }
-        #status { margin-top: 1rem; color: #555; }
+        #status { margin-top: 1rem; color: #555; min-height: 1.2em; }
+        kbd { background-color: #eee; border-radius: 3px; border: 1px solid #b4b4b4; box-shadow: 0 1px 1px rgba(0,0,0,0.2), 0 2px 0 0 rgba(255,255,255,0.7) inset; color: #333; display: inline-block; font-size: 0.85em; font-weight: 700; line-height: 1; padding: 2px 4px; white-space: nowrap; }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>Resume Voice Agent</h1>
-        <p>Click and hold to speak, release to send.</p>
-        <button id="recordBtn">Push to Talk</button>
-        <div id="status">Ready</div>
+        <p>Click and hold <kbd>Space</kbd> to speak, release to send.</p>
+        <button id="recordBtn" aria-label="Push to Talk">Push to Talk</button>
+        <div id="status" aria-live="polite">Ready</div>
         <audio id="audioPlayer" controls style="display:none;"></audio>
     </div>
 
@@ -28,15 +29,41 @@
         let mediaRecorder;
         let audioChunks = [];
         let socket;
+        let isRecording = false;
+        let activeSource = null; // 'mouse' or 'keyboard'
+
+        function updateStatus(text) {
+            status.innerText = text;
+        }
+
+        function setRecordingState(active) {
+            if (active === isRecording) return;
+            isRecording = active;
+
+            if (active) {
+                startRecording();
+                recordBtn.style.backgroundColor = '#dc3545';
+                recordBtn.innerText = 'Release to Send';
+                recordBtn.setAttribute('aria-label', 'Release to Send');
+                updateStatus('Recording...');
+            } else {
+                stopRecording();
+                recordBtn.style.backgroundColor = '#007bff';
+                recordBtn.innerText = 'Push to Talk';
+                recordBtn.setAttribute('aria-label', 'Push to Talk');
+            }
+        }
 
         // Initialize WebSocket
         function initWebSocket() {
-            socket = new WebSocket('ws://localhost:8000/voice');
+            // Using localhost:8000 specifically for local dev consistency
+            const wsHost = window.location.hostname === 'localhost' || window.location.hostname === '' ? 'localhost:8000' : window.location.host;
+            socket = new WebSocket(`ws://${wsHost}/voice`);
             socket.binaryType = 'arraybuffer';
 
-            socket.onopen = () => status.innerText = 'Connected to server';
+            socket.onopen = () => updateStatus('Connected to server');
             socket.onclose = () => {
-                status.innerText = 'Disconnected. Retrying...';
+                updateStatus('Disconnected. Retrying...');
                 setTimeout(initWebSocket, 2000);
             };
 
@@ -44,38 +71,84 @@
                 const blob = new Blob([event.data], { type: 'audio/mp3' });
                 const url = URL.createObjectURL(blob);
                 audioPlayer.src = url;
-                audioPlayer.style.display = 'block';
-                audioPlayer.play();
-                status.innerText = 'Playing response...';
+                audioPlayer.play().catch(console.error);
+                updateStatus('Playing response...');
             };
         }
 
         initWebSocket();
 
-        // Recording logic
-        recordBtn.onmousedown = async () => {
-            audioChunks = [];
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            mediaRecorder = new MediaRecorder(stream);
-
-            mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
-            mediaRecorder.onstop = () => {
-                const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
-                audioBlob.arrayBuffer().then(buffer => {
-                    socket.send(buffer);
-                    status.innerText = 'Sent audio, waiting for response...';
-                });
-            };
-
-            mediaRecorder.start();
-            status.innerText = 'Recording...';
-            recordBtn.style.backgroundColor = '#dc3545';
+        audioPlayer.onended = () => {
+            updateStatus('Ready');
         };
 
-        recordBtn.onmouseup = () => {
-            mediaRecorder.stop();
-            recordBtn.style.backgroundColor = '#007bff';
-        };
+        async function startRecording() {
+            try {
+                audioChunks = [];
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                // Check if user released while waiting for permissions
+                if (!isRecording) {
+                    stream.getTracks().forEach(track => track.stop());
+                    return;
+                }
+                mediaRecorder = new MediaRecorder(stream);
+                mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+                mediaRecorder.onstop = () => {
+                    const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+                    audioBlob.arrayBuffer().then(buffer => {
+                        if (socket && socket.readyState === WebSocket.OPEN) {
+                            socket.send(buffer);
+                            updateStatus('Sent audio, waiting for response...');
+                        } else {
+                            updateStatus('Error: Not connected');
+                        }
+                    });
+                    stream.getTracks().forEach(track => track.stop());
+                };
+                mediaRecorder.start();
+            } catch (err) {
+                console.error('Recording error:', err);
+                updateStatus('Error: ' + err.message);
+                setRecordingState(false);
+            }
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+        }
+
+        // Interaction Listeners
+        recordBtn.addEventListener('pointerdown', (e) => {
+            if (isRecording) return;
+            e.preventDefault();
+            activeSource = 'mouse';
+            setRecordingState(true);
+        });
+
+        window.addEventListener('pointerup', () => {
+            if (isRecording && activeSource === 'mouse') {
+                activeSource = null;
+                setRecordingState(false);
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && !isRecording) {
+                if (['INPUT', 'TEXTAREA'].includes(e.target.tagName) || e.target.isContentEditable) return;
+                e.preventDefault();
+                activeSource = 'keyboard';
+                setRecordingState(true);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space' && isRecording && activeSource === 'keyboard') {
+                activeSource = null;
+                setRecordingState(false);
+            }
+        });
     </script>
 </body>
 </html>
