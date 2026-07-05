@@ -1,0 +1,3 @@
+## 2026-07-05 - [Push-to-Talk Accessibility and Robustness]
+**Learning:** Implementing push-to-talk requires a combination of pointer events for broad device support and global listeners for robustness. Global `pointerup` on `window` ensures the action stops even if the user drags their finger/mouse off the button. Keyboard shortcuts like [Space] significantly improve accessibility but must be carefully scoped to avoid interfering with text inputs.
+**Action:** Always use `pointerdown` on the element and a window-level `pointerup` for hold-to-talk interactions. Include `<kbd>` hints for discoverability and `aria-pressed` for screen reader state.
