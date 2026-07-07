@@ -1,14 +1,14 @@
-from typing import List
 from langchain_openai import ChatOpenAI
-from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
 from backend.app.rag.retriever import get_retriever
 from backend.app.memory.store import SupabaseChatMemory
+
 
 class ResumeAgent:
     """
     An agent that answers questions about a resume using RAG and maintains conversation history.
     """
+
     def __init__(self, session_id: str):
         self.session_id = session_id
         self.llm = ChatOpenAI(model="gpt-4o", temperature=0)

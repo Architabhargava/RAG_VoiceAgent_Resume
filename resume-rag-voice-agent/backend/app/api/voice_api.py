@@ -11,6 +11,7 @@ stt_manager = STTManager()
 tts_manager = TTSManager()
 session_manager = SessionManager()
 
+
 @router.websocket("/voice")
 async def voice_endpoint(websocket: WebSocket):
     """

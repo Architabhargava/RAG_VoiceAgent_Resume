@@ -4,10 +4,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+
 class TTSManager:
     """
     Handles converting text to speech using ElevenLabs.
     """
+
     def __init__(self):
         api_key = os.getenv("ELEVENLABS_API_KEY")
         self.client = ElevenLabs(api_key=api_key)
@@ -17,9 +19,7 @@ class TTSManager:
         Converts text to speech and returns audio bytes.
         """
         audio_generator = self.client.generate(
-            text=text,
-            voice="Rachel",
-            model="eleven_monolingual_v1"
+            text=text, voice="Rachel", model="eleven_monolingual_v1"
         )
 
         # Combine the generator output into bytes

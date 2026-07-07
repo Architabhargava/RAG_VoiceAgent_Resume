@@ -5,6 +5,7 @@ from backend.app.memory.store import SupabaseChatMemory
 # Initialize MCP server using FastMCP
 mcp = FastMCP("ResumeVoiceAgentTools")
 
+
 @mcp.tool()
 async def resume_search(query: str) -> str:
     """
@@ -12,6 +13,7 @@ async def resume_search(query: str) -> str:
     """
     docs = search_resume(query)
     return "\n\n".join([doc.page_content for doc in docs])
+
 
 @mcp.tool()
 async def conversation_memory(session_id: str) -> str:
@@ -25,4 +27,6 @@ async def conversation_memory(session_id: str) -> str:
     for msg in history:
         formatted_history += f"{msg['role'].capitalize()}: {msg['message']}\n"
 
-    return formatted_history if formatted_history else "No history found for this session."
+    return (
+        formatted_history if formatted_history else "No history found for this session."
+    )

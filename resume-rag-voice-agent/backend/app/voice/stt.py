@@ -4,10 +4,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+
 class STTManager:
     """
     Handles converting audio bytes to text using OpenAI Whisper.
     """
+
     def __init__(self):
         self.client = OpenAI()
 
@@ -20,8 +22,7 @@ class STTManager:
         audio_file.name = "audio.wav"
 
         transcript = self.client.audio.transcriptions.create(
-            model="whisper-1",
-            file=audio_file
+            model="whisper-1", file=audio_file
         )
 
         return transcript.text

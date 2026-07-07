@@ -8,6 +8,7 @@ from backend.app.utils.supabase_client import get_supabase_client
 
 load_dotenv()
 
+
 def ingest_resume(file_path: str):
     """
     Loads a resume PDF, splits it into chunks, generates embeddings,
@@ -22,10 +23,7 @@ def ingest_resume(file_path: str):
     documents = loader.load()
 
     print("Splitting text into chunks...")
-    text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000,
-        chunk_overlap=100
-    )
+    text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
     docs = text_splitter.split_documents(documents)
 
     print("Generating embeddings and storing in Supabase...")
@@ -41,6 +39,7 @@ def ingest_resume(file_path: str):
     )
 
     print("Ingestion complete.")
+
 
 if __name__ == "__main__":
     resume_path = os.path.join(os.path.dirname(__file__), "../../../resume/resume.pdf")
