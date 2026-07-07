@@ -2,6 +2,7 @@ from langchain_openai import OpenAIEmbeddings
 from langchain_community.vectorstores import SupabaseVectorStore
 from backend.app.utils.supabase_client import get_supabase_client
 
+
 def get_retriever():
     """
     Returns a LangChain retriever that searches Supabase using pgvector similarity.
@@ -17,6 +18,7 @@ def get_retriever():
     )
 
     return vector_store.as_retriever(search_kwargs={"k": 5})
+
 
 def search_resume(query: str):
     """

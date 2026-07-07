@@ -1,10 +1,12 @@
 import asyncio
-from typing import Dict, Optional
+from typing import Dict
+
 
 class SessionManager:
     """
     Manages active voice sessions and handles interruptions.
     """
+
     def __init__(self):
         # Maps session_id to current response task
         self.active_tasks: Dict[str, asyncio.Task] = {}
